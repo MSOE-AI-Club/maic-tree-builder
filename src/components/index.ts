@@ -5,3 +5,4 @@ export { default as CategoryPanel } from "./CategoryPanel";
 export { default as Toolbar } from "./Toolbar";
 export { default as AddNodeDialog } from "./AddNodeDialog";
 export { default as ArticleWizard } from "./ArticleWizard";
+export { default as RepoSetupDialog } from "./RepoSetupDialog";

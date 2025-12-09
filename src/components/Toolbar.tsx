@@ -14,6 +14,7 @@ import {
   MenuItem,
   ListItemIcon,
   ListItemText,
+  Chip,
 } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
 import DownloadIcon from "@mui/icons-material/Download";
@@ -23,7 +24,10 @@ import AutoFixHighIcon from "@mui/icons-material/AutoFixHigh";
 import ArticleIcon from "@mui/icons-material/Article";
 import SaveIcon from "@mui/icons-material/Save";
 import FolderOpenIcon from "@mui/icons-material/FolderOpen";
+import LinkOffIcon from "@mui/icons-material/LinkOff";
+import FolderSpecialIcon from "@mui/icons-material/FolderSpecial";
 import { useState } from "react";
+import { useRepo } from "../context";
 
 interface ToolbarProps {
   onLoadFromCDN: () => void;
@@ -33,6 +37,7 @@ interface ToolbarProps {
   onAddNode: () => void;
   onAutoLayout: () => void;
   onOpenArticleWizard: () => void;
+  onOpenRepoSetup: () => void;
   isLoading: boolean;
   isDirty: boolean;
   nodeCount: number;
@@ -46,10 +51,12 @@ export default function Toolbar({
   onAddNode,
   onAutoLayout,
   onOpenArticleWizard,
+  onOpenRepoSetup,
   isLoading,
   isDirty,
   nodeCount,
 }: ToolbarProps) {
+  const { isConnected, repoPath, disconnect } = useRepo();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [loadMenuAnchor, setLoadMenuAnchor] = useState<null | HTMLElement>(
     null
@@ -230,6 +237,38 @@ export default function Toolbar({
 
       {/* Spacer */}
       <Box sx={{ flex: 1 }} />
+
+      {/* Repo Connection Status */}
+      {isConnected ? (
+        <Chip
+          icon={<FolderSpecialIcon />}
+          label={repoPath?.split(/[/\\]/).pop() || "Connected"}
+          size="small"
+          color="success"
+          variant="outlined"
+          onDelete={disconnect}
+          deleteIcon={
+            <Tooltip title="Disconnect from repository">
+              <LinkOffIcon />
+            </Tooltip>
+          }
+          sx={{ mr: 2 }}
+        />
+      ) : (
+        <Chip
+          icon={<FolderOpenIcon />}
+          label="No repo"
+          size="small"
+          variant="outlined"
+          onClick={onOpenRepoSetup}
+          sx={{
+            mr: 2,
+            cursor: "pointer",
+            borderColor: "#6b7280",
+            color: "#9ca3af",
+          }}
+        />
+      )}
 
       {/* Status */}
       <Typography variant="caption" sx={{ color: "#6b7280" }}>

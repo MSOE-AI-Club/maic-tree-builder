@@ -19,8 +19,10 @@ import {
   Toolbar,
   AddNodeDialog,
   ArticleWizard,
+  RepoSetupDialog,
 } from "./components";
 import { useTreeData } from "./hooks";
+import { RepoProvider, useRepo } from "./context";
 import {
   exportTreeJSON,
   exportArticle,
@@ -59,7 +61,7 @@ const darkTheme = createTheme({
 
 import { useEffect } from "react";
 
-function App() {
+function AppContent() {
   // Tree data state
   const {
     nodes,
@@ -68,6 +70,7 @@ function App() {
     error,
     loadFromCDN,
     loadFromFile,
+    loadFromJSON,
     updateNode,
     addNode,
     deleteNode,
@@ -78,17 +81,16 @@ function App() {
     deleteCategory,
   } = useTreeData();
 
+  // Repo context
+  const repo = useRepo();
+
   // UI state
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [editingNodeId, setEditingNodeId] = useState<string | null>(null);
   const [showAddNodeDialog, setShowAddNodeDialog] = useState(false);
   const [showArticleWizard, setShowArticleWizard] = useState(false);
+  const [showRepoSetup, setShowRepoSetup] = useState(false);
   const [isDirty, setIsDirty] = useState(false);
-
-  // Auto-load from CDN on mount
-  useEffect(() => {
-    loadFromCDN();
-  }, [loadFromCDN]);
 
   // Snackbar state
   const [snackbar, setSnackbar] = useState<{
@@ -97,12 +99,38 @@ function App() {
     severity: "success" | "error" | "warning" | "info";
   }>({ open: false, message: "", severity: "info" });
 
-  const showMessage = (
-    message: string,
-    severity: "success" | "error" | "warning" | "info" = "info"
-  ) => {
-    setSnackbar({ open: true, message, severity });
-  };
+  const showMessage = useCallback(
+    (
+      message: string,
+      severity: "success" | "error" | "warning" | "info" = "info"
+    ) => {
+      setSnackbar({ open: true, message, severity });
+    },
+    []
+  );
+
+  // Load data on mount - from repo if connected, otherwise show setup or load from CDN
+  useEffect(() => {
+    const loadData = async () => {
+      if (repo.isConnected) {
+        try {
+          const data = await repo.loadTreeData();
+          loadFromJSON(JSON.stringify(data));
+          showMessage("Loaded from local repository", "success");
+        } catch {
+          showMessage("Failed to load from repository", "error");
+        }
+      } else if (repo.serverAvailable && !repo.repoPath) {
+        // Server running but no repo configured - show setup
+        setShowRepoSetup(true);
+      } else {
+        // Fallback to CDN
+        loadFromCDN();
+      }
+    };
+    loadData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [repo.isConnected, repo.serverAvailable, repo.repoPath]);
 
   // Handle node selection
   const handleSelectNode = useCallback((nodeId: string | null) => {
@@ -181,7 +209,7 @@ function App() {
     showMessage("tree.json exported", "success");
   }, [exportTreeData]);
 
-  // Handle save to local filesystem
+  // Handle save - to repo if connected, otherwise local filesystem
   const handleSaveLocal = useCallback(async () => {
     const treeData = exportTreeData();
     const validation = validateTreeData(treeData);
@@ -195,19 +223,29 @@ function App() {
       if (!proceed) return;
     }
 
+    // Try repo first if connected
+    if (repo.isConnected) {
+      const success = await repo.saveTreeData(treeData);
+      if (success) {
+        setIsDirty(false);
+        showMessage("Saved to repository", "success");
+        return;
+      }
+    }
+
+    // Fallback to File System API or download
     const success = await saveToLocalFilesystem(treeData);
     if (success) {
       setIsDirty(false);
       showMessage("File saved successfully", "success");
     } else {
-      // Fallback to download
       exportTreeJSON(treeData);
       showMessage(
         "Downloaded tree.json (File System API not available)",
         "info"
       );
     }
-  }, [exportTreeData]);
+  }, [exportTreeData, repo]);
 
   // Handle load from CDN
   const handleLoadFromCDN = useCallback(async () => {
@@ -290,6 +328,7 @@ function App() {
           onAddNode={() => setShowAddNodeDialog(true)}
           onAutoLayout={handleAutoLayout}
           onOpenArticleWizard={() => setShowArticleWizard(true)}
+          onOpenRepoSetup={() => setShowRepoSetup(true)}
           isLoading={isLoading}
           isDirty={isDirty}
           nodeCount={nodes.length}
@@ -363,6 +402,21 @@ function App() {
           onGenerate={handleGenerateArticle}
         />
 
+        <RepoSetupDialog
+          open={showRepoSetup}
+          onClose={() => setShowRepoSetup(false)}
+          onConnected={async () => {
+            try {
+              const data = await repo.loadTreeData();
+              loadFromJSON(JSON.stringify(data));
+              setIsDirty(false);
+              showMessage("Connected and loaded from repository", "success");
+            } catch {
+              showMessage("Connected but failed to load data", "warning");
+            }
+          }}
+        />
+
         {/* Snackbar for notifications */}
         <Snackbar
           open={snackbar.open}
@@ -380,6 +434,17 @@ function App() {
         </Snackbar>
       </Box>
     </ThemeProvider>
+  );
+}
+
+/**
+ * Main App component wrapped with RepoProvider
+ */
+function App() {
+  return (
+    <RepoProvider>
+      <AppContent />
+    </RepoProvider>
   );
 }
 

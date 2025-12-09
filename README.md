@@ -1,9 +1,10 @@
 # MAIC Tree Builder
 
-A React-based visual editor for managing the MAIC (Milwaukee AI Club) Learning Tree. This tool allows you to create, edit, and organize learning tree nodes, generate article content, and export data for the maic-content CDN.
+A React-based visual editor for managing the MAIC (Milwaukee AI Club) Learning Tree. This tool allows you to create, edit, and organize learning tree nodes, generate article content, and save/load data directly to your local maic-content repository.
 
 ## Features
 
+- **Local Repository Integration** — Connect directly to your local maic-content repo for seamless loading and saving
 - **Visual Tree Editor** — Interactive React Flow canvas for viewing and editing the learning tree
 - **Drag-and-Drop Positioning** — Freely position nodes or use auto-layout
 - **Node Management** — Add, edit, and delete nodes with full metadata support
@@ -21,27 +22,34 @@ A React-based visual editor for managing the MAIC (Milwaukee AI Club) Learning T
 
 ### Installation
 
+```bash
 # Clone the repository
-
 git clone https://github.com/MSOE-AI-Club/maic-tree-builder.git
 cd maic-tree-builder
 
 # Install dependencies
+npm install
 
-`npm install`
-
-# Start development server
-
-`npm run dev`
+# Start development server (includes local API server)
+npm run dev
+```
 
 The application will be available at `http://localhost:5173/`.
 
 ## Usage
 
+### Connecting to Your Local maic-content Repository
+
+1. On first launch, you'll see a setup dialog prompting for your repository path
+2. Enter the full path to your local maic-content folder (e.g., `C:\Users\...\maic-content`)
+3. The app will validate the path and load tree.json automatically
+4. Changes are saved directly to your local repository
+
 ### Loading Tree Data
 
-1. **From CDN**: Click "Load" → "Load from CDN" to fetch the latest tree.json from maic-content
-2. **From File**: Click "Load" → "Load from File" to import a local tree.json file
+1. **From Local Repo**: If connected, data loads automatically from `data/learning-tree/tree.json`
+2. **From CDN**: Click "Load" → "Load from CDN" to fetch the latest tree.json from maic-content
+3. **From File**: Click "Load" → "Load from File" to import a local tree.json file
 
 ### Editing Nodes
 
