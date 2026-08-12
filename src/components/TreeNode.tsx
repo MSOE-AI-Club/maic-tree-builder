@@ -19,6 +19,7 @@ import DeleteIcon from "@mui/icons-material/Delete";
 import LinkIcon from "@mui/icons-material/Link";
 import type { FlowNodeData } from "../types";
 import { getColorScheme } from "../utils/colorUtils";
+import { DEFAULT_DISCIPLINES } from "../hooks/useTreeData";
 
 // CDN base URL for images
 const CDN_BASE_URL = "https://msoe-ai-club.github.io/maic-content";
@@ -37,6 +38,27 @@ const TreeNode = memo(
     const colorScheme = getColorScheme(data.category_color || "gray");
 
     const isExpanded = selected || isHovered;
+
+    const disciplines = (data.disciplines || []) as string[];
+    const activeDiscipline = data.activeDiscipline as string | null;
+    const showOutlines = data.showOutlines as boolean;
+
+    const matchesActiveDiscipline = activeDiscipline
+      ? disciplines.includes(activeDiscipline)
+      : true;
+
+    const isDimmed = activeDiscipline && !matchesActiveDiscipline;
+
+    const activeDisciplineColor =
+      activeDiscipline && disciplines.includes(activeDiscipline)
+        ? DEFAULT_DISCIPLINES[activeDiscipline] || "#fff"
+        : null;
+
+    const outlineShadow = useMemo(() => {
+      if (!showOutlines || disciplines.length === 0) return "none";
+      const color = DEFAULT_DISCIPLINES[disciplines[0]] || "#6b7280";
+      return `0 0 0 4px ${color}`;
+    }, [showOutlines, disciplines]);
 
     // Resolve image URL
     const imageUrl = useMemo(() => {
@@ -66,6 +88,8 @@ const TreeNode = memo(
         sx={{
           transition: "all 0.2s ease-in-out",
           transform: isExpanded ? "scale(1.05)" : "scale(1)",
+          opacity: isDimmed ? 0.15 : 1,
+          pointerEvents: isDimmed ? "none" : "auto",
         }}
       >
         {/* Input Handle (top) */}
@@ -84,9 +108,16 @@ const TreeNode = memo(
           sx={{
             width: isExpanded ? 280 : 200,
             background: `linear-gradient(135deg, ${colorScheme.gradientTop}, ${colorScheme.gradientBottom})`,
-            border: selected
+            border: activeDisciplineColor
+              ? `3px solid ${activeDisciplineColor}`
+              : selected
               ? "3px solid #fff"
               : "2px solid rgba(255,255,255,0.2)",
+            boxShadow: activeDisciplineColor
+              ? `0 0 15px ${activeDisciplineColor}`
+              : outlineShadow !== "none"
+              ? outlineShadow
+              : "none",
             borderRadius: 2,
             cursor: "grab",
             "&:active": { cursor: "grabbing" },
@@ -131,6 +162,28 @@ const TreeNode = memo(
               >
                 {data.category}
               </Typography>
+
+              {/* Disciplines Dots */}
+              {disciplines.length > 0 && (
+                <Box sx={{ display: "flex", gap: 0.5, ml: 1, mr: "auto" }}>
+                  {disciplines.map((d) => {
+                    const color = DEFAULT_DISCIPLINES[d] || "#6b7280";
+                    return (
+                      <Tooltip key={d} title={d} arrow>
+                        <Box
+                          sx={{
+                            width: 8,
+                            height: 8,
+                            borderRadius: "50%",
+                            backgroundColor: color,
+                            boxShadow: `0 0 4px ${color}`,
+                          }}
+                        />
+                      </Tooltip>
+                    );
+                  })}
+                </Box>
+              )}
 
               {isExpanded && (
                 <Box sx={{ display: "flex", gap: 0.5 }}>

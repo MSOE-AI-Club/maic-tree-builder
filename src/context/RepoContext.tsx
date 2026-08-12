@@ -30,6 +30,7 @@ interface RepoContextType {
   disconnect: () => Promise<void>;
   loadTreeData: () => Promise<unknown>;
   saveTreeData: (data: unknown) => Promise<boolean>;
+  syncTreeData: (commitMessage?: string) => Promise<{ success: boolean; error?: string; steps?: Array<{ step: string; status: 'success' | 'error' | 'pending'; message: string }> }>;
   checkConnection: () => Promise<void>;
 }
 
@@ -180,6 +181,40 @@ export function RepoProvider({ children }: RepoProviderProps) {
     }
   }, []);
 
+  /**
+   * Sync tree data with remote repository (pull, stage, commit, push)
+   */
+  const syncTreeData = useCallback(async (commitMessage?: string): Promise<{ success: boolean; error?: string; steps?: Array<{ step: string; status: 'success' | 'error' | 'pending'; message: string }> }> => {
+    setIsLoading(true);
+    setError(null);
+
+    try {
+      const res = await fetch(`${API_BASE}/sync`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ commitMessage }),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        return { 
+          success: false, 
+          error: data.error || "Failed to sync changes",
+          steps: data.steps 
+        };
+      }
+
+      return { success: true, steps: data.steps };
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Sync failed";
+      setError(message);
+      return { success: false, error: message };
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
   // Check server connection on mount
   useEffect(() => {
     checkConnection();
@@ -195,6 +230,7 @@ export function RepoProvider({ children }: RepoProviderProps) {
     disconnect,
     loadTreeData,
     saveTreeData,
+    syncTreeData,
     checkConnection,
   };
 

@@ -20,6 +20,7 @@ import {
   AddNodeDialog,
   ArticleWizard,
   RepoSetupDialog,
+  SyncDialog,
 } from "./components";
 import { useTreeData } from "./hooks";
 import { RepoProvider, useRepo } from "./context";
@@ -90,6 +91,7 @@ function AppContent() {
   const [showAddNodeDialog, setShowAddNodeDialog] = useState(false);
   const [showArticleWizard, setShowArticleWizard] = useState(false);
   const [showRepoSetup, setShowRepoSetup] = useState(false);
+  const [showSyncDialog, setShowSyncDialog] = useState(false);
   const [isDirty, setIsDirty] = useState(false);
 
   // Snackbar state
@@ -247,6 +249,36 @@ function AppContent() {
     }
   }, [exportTreeData, repo]);
 
+  // Handle Sync / Publish (via Git SyncDialog)
+  const handleSync = useCallback(async (commitMessage: string) => {
+    const treeData = exportTreeData();
+    const validation = validateTreeData(treeData);
+
+    if (!validation.valid) {
+      const proceed = window.confirm(
+        `Validation errors found:\n${validation.errors.join(
+          "\n"
+        )}\n\nDo you want to sync anyway?`
+      );
+      if (!proceed) return { success: false, error: "Validation aborted by user" };
+    }
+
+    if (!repo.isConnected) {
+      return { success: false, error: "Repository is not connected" };
+    }
+
+    // Save tree data locally first
+    const saveSuccess = await repo.saveTreeData(treeData);
+    if (!saveSuccess) {
+      return { success: false, error: "Failed to save tree data locally before syncing" };
+    }
+
+    setIsDirty(false);
+    
+    // Execute the Git Sync pipeline
+    return await repo.syncTreeData(commitMessage);
+  }, [exportTreeData, repo]);
+
   // Handle load from CDN
   const handleLoadFromCDN = useCallback(async () => {
     await loadFromCDN();
@@ -329,6 +361,7 @@ function AppContent() {
           onAutoLayout={handleAutoLayout}
           onOpenArticleWizard={() => setShowArticleWizard(true)}
           onOpenRepoSetup={() => setShowRepoSetup(true)}
+          onOpenSync={() => setShowSyncDialog(true)}
           isLoading={isLoading}
           isDirty={isDirty}
           nodeCount={nodes.length}
@@ -415,6 +448,12 @@ function AppContent() {
               showMessage("Connected but failed to load data", "warning");
             }
           }}
+        />
+
+        <SyncDialog
+          open={showSyncDialog}
+          onClose={() => setShowSyncDialog(false)}
+          onSync={handleSync}
         />
 
         {/* Snackbar for notifications */}

@@ -15,6 +15,17 @@ import type { CustomNode } from "../utils/edgeGenerator";
 const DEFAULT_CONTENT_BASE_URL = "https://msoe-ai-club.github.io/maic-content";
 const TREE_JSON_PATH = "/data/learning-tree/tree.json";
 
+export const DEFAULT_DISCIPLINES: Record<string, string> = {
+  "Computer Vision": "#3b82f6",
+  "NLP": "#f97316",
+  "Generative AI": "#22c55e",
+  "Medical": "#ef4444",
+  "Finance": "#eab308",
+  "Sports": "#a855f7",
+  "Games": "#ec4899",
+  "Core CS": "#6b7280"
+};
+
 interface UseTreeDataReturn {
   treeData: TreeData | null;
   nodes: CustomNode[];
@@ -64,6 +75,7 @@ function treeDataToNodes(data: TreeData): CustomNode[] {
           filename: nodeData.filename,
           parents: nodeData.parents || [],
           children: nodeData.children || [],
+          disciplines: nodeData.disciplines || [],
         },
       };
       allNodes.push(node);
@@ -145,7 +157,8 @@ function treeDataToNodes(data: TreeData): CustomNode[] {
  */
 function nodesToTreeData(
   nodes: CustomNode[],
-  existingCategories: Categories
+  existingCategories: Categories,
+  existingDisciplines?: Record<string, string>
 ): TreeData {
   const categories: Categories = {};
 
@@ -183,6 +196,7 @@ function nodesToTreeData(
       },
       parents: node.data.parents,
       children: node.data.children,
+      disciplines: node.data.disciplines || [],
     });
   }
 
@@ -197,6 +211,7 @@ function nodesToTreeData(
       total_nodes: nodes.length,
       total_categories: Object.keys(categories).length,
       generated_at: new Date().toISOString().split("T")[0],
+      disciplines: existingDisciplines || DEFAULT_DISCIPLINES,
     },
   };
 }
@@ -302,6 +317,7 @@ export function useTreeData(): UseTreeDataReturn {
           filename: nodeData.filename,
           parents: nodeData.parents || [],
           children: nodeData.children || [],
+          disciplines: nodeData.disciplines || [],
         },
       };
 
@@ -385,8 +401,8 @@ export function useTreeData(): UseTreeDataReturn {
 
   // Export current state as TreeData
   const exportTreeData = useCallback((): TreeData => {
-    return nodesToTreeData(nodes, categories);
-  }, [nodes, categories]);
+    return nodesToTreeData(nodes, categories, treeData?.metadata?.disciplines);
+  }, [nodes, categories, treeData]);
 
   return {
     treeData,

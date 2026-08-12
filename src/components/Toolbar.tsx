@@ -26,6 +26,7 @@ import SaveIcon from "@mui/icons-material/Save";
 import FolderOpenIcon from "@mui/icons-material/FolderOpen";
 import LinkOffIcon from "@mui/icons-material/LinkOff";
 import FolderSpecialIcon from "@mui/icons-material/FolderSpecial";
+import SyncIcon from "@mui/icons-material/Sync";
 import { useState } from "react";
 import { useRepo } from "../context";
 
@@ -38,6 +39,7 @@ interface ToolbarProps {
   onAutoLayout: () => void;
   onOpenArticleWizard: () => void;
   onOpenRepoSetup: () => void;
+  onOpenSync: () => void;
   isLoading: boolean;
   isDirty: boolean;
   nodeCount: number;
@@ -52,6 +54,7 @@ export default function Toolbar({
   onAutoLayout,
   onOpenArticleWizard,
   onOpenRepoSetup,
+  onOpenSync,
   isLoading,
   isDirty,
   nodeCount,
@@ -220,6 +223,26 @@ export default function Toolbar({
       >
         Save
       </Button>
+
+      {isConnected && (
+        <Button
+          variant="contained"
+          size="small"
+          startIcon={<SyncIcon />}
+          onClick={onOpenSync}
+          disabled={isLoading || nodeCount === 0}
+          sx={{
+            background: "linear-gradient(90deg, #10b981, #059669)",
+            color: "#ffffff",
+            fontWeight: 600,
+            "&:hover": {
+              background: "linear-gradient(90deg, #059669, #047857)",
+            },
+          }}
+        >
+          Sync & Publish
+        </Button>
+      )}
 
       <Button
         variant="contained"

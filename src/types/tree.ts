@@ -18,6 +18,7 @@ export interface TreeNodeData {
   };
   parents: string[];
   children: string[];
+  disciplines?: string[];
 }
 
 // Category definition
@@ -39,6 +40,7 @@ export interface TreeData {
     total_nodes: number;
     total_categories: number;
     generated_at: string;
+    disciplines?: Record<string, string>;
   };
 }
 
@@ -54,6 +56,7 @@ export interface FlowNodeData {
   filename: string;
   parents: string[];
   children: string[];
+  disciplines?: string[];
 }
 
 // Article metadata schema (metadata.json)
@@ -115,4 +118,5 @@ export interface NodeFormData {
   highlighted_path: boolean;
   parents: string[];
   children: string[];
+  disciplines: string[];
 }

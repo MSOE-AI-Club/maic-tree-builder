@@ -8,6 +8,10 @@ import cors from 'cors';
 import fs from 'fs/promises';
 import path from 'path';
 import os from 'os';
+import { execFile } from 'child_process';
+import { promisify } from 'util';
+
+const execFilePromise = promisify(execFile);
 
 const app = express();
 const PORT = 3001;
@@ -123,6 +127,113 @@ app.delete('/api/config', async (req, res) => {
   try {
     await saveConfig({ repoPath: null });
     res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// POST /api/sync - Run git pull, add, commit, and push in the configured repoPath
+app.post('/api/sync', async (req, res) => {
+  try {
+    const config = await loadConfig();
+    
+    if (!config.repoPath) {
+      return res.status(400).json({ error: 'No repository configured' });
+    }
+
+    const repoPath = config.repoPath;
+    const { commitMessage } = req.body;
+    const msg = commitMessage || "Update learning tree via MAIC Tree Builder";
+
+    const runGit = async (args) => {
+      console.log(`Running: git ${args.join(' ')} in ${repoPath}`);
+      const { stdout, stderr } = await execFilePromise('git', args, { cwd: repoPath });
+      return { stdout: stdout.trim(), stderr: stderr.trim() };
+    };
+
+    const steps = [];
+
+    // Step 1: Verify it is a git repository
+    try {
+      await runGit(['rev-parse', '--is-inside-work-tree']);
+      steps.push({ step: 'init', status: 'success', message: 'Validated Git repository' });
+    } catch (err) {
+      return res.status(400).json({
+        error: `The configured path is not a valid Git repository: ${err.message}`,
+        steps: [{ step: 'init', status: 'error', message: 'Not a Git repository' }]
+      });
+    }
+
+    // Step 2: Git pull --rebase
+    try {
+      steps.push({ step: 'pull', status: 'pending', message: 'Pulling latest changes from GitHub...' });
+      const { stdout } = await runGit(['pull', '--rebase', '--autostash']);
+      steps[steps.length - 1] = { step: 'pull', status: 'success', message: stdout || 'Already up to date' };
+    } catch (err) {
+      const errMsg = err.stderr || err.message;
+      steps[steps.length - 1] = { step: 'pull', status: 'error', message: errMsg };
+      return res.status(500).json({
+        error: `Git pull failed: ${errMsg}`,
+        steps
+      });
+    }
+
+    // Step 3: Git add
+    try {
+      steps.push({ step: 'add', status: 'pending', message: 'Staging tree.json...' });
+      await runGit(['add', TREE_JSON_PATH]);
+      steps[steps.length - 1] = { step: 'add', status: 'success', message: 'Staged tree.json' };
+    } catch (err) {
+      const errMsg = err.stderr || err.message;
+      steps[steps.length - 1] = { step: 'add', status: 'error', message: errMsg };
+      return res.status(500).json({
+        error: `Git add failed: ${errMsg}`,
+        steps
+      });
+    }
+
+    // Step 4: Git commit
+    let committed = false;
+    try {
+      steps.push({ step: 'commit', status: 'pending', message: 'Committing changes...' });
+      
+      // Check if there are changes to commit
+      const { stdout } = await runGit(['diff', '--cached', '--name-only']);
+      if (stdout.includes(TREE_JSON_PATH)) {
+        const { stdout: commitOut } = await runGit(['commit', '-m', msg]);
+        steps[steps.length - 1] = { step: 'commit', status: 'success', message: commitOut || 'Committed changes' };
+        committed = true;
+      } else {
+        steps[steps.length - 1] = { step: 'commit', status: 'success', message: 'No changes to commit (tree.json matches remote)' };
+      }
+    } catch (err) {
+      const errMsg = err.stderr || err.message;
+      steps[steps.length - 1] = { step: 'commit', status: 'error', message: errMsg };
+      return res.status(500).json({
+        error: `Git commit failed: ${errMsg}`,
+        steps
+      });
+    }
+
+    // Step 5: Git push
+    if (committed) {
+      try {
+        steps.push({ step: 'push', status: 'pending', message: 'Pushing changes to GitHub...' });
+        const { stdout } = await runGit(['push']);
+        steps[steps.length - 1] = { step: 'push', status: 'success', message: stdout || 'Pushed successfully!' };
+      } catch (err) {
+        const errMsg = err.stderr || err.message;
+        steps[steps.length - 1] = { step: 'push', status: 'error', message: errMsg };
+        return res.status(500).json({
+          error: `Git push failed: ${errMsg}\n\nPlease check your internet connection and verify that you have write permissions to this repository.`,
+          steps
+        });
+      }
+    } else {
+      steps.push({ step: 'push', status: 'success', message: 'Skip push (no changes to commit)' });
+    }
+
+    res.json({ success: true, steps });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

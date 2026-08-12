@@ -25,6 +25,7 @@ import SaveIcon from "@mui/icons-material/Save";
 import type { FlowNodeData, Categories } from "../types";
 import type { CustomNode } from "../utils/edgeGenerator";
 import { getColorScheme } from "../utils/colorUtils";
+import { DEFAULT_DISCIPLINES } from "../hooks/useTreeData";
 
 interface NodeEditorProps {
   node: CustomNode | null;
@@ -55,6 +56,7 @@ export default function NodeEditor({
       highlighted_path: node?.data.highlighted_path === "True",
       parents: node?.data.parents || [],
       children: node?.data.children || [],
+      disciplines: node?.data.disciplines || [],
     }),
     [node?.id]
   );
@@ -100,6 +102,7 @@ export default function NodeEditor({
       highlighted_path: formData.highlighted_path ? "True" : "False",
       parents: formData.parents,
       children: formData.children,
+      disciplines: formData.disciplines,
     });
   };
 
@@ -254,6 +257,40 @@ export default function NodeEditor({
               />
             }
             label="Highlighted Path"
+          />
+
+          {/* Disciplines / Fields */}
+          <Autocomplete
+            multiple
+            options={Object.keys(DEFAULT_DISCIPLINES)}
+            value={formData.disciplines || []}
+            onChange={(_, newValue) =>
+              setFormData({ ...formData, disciplines: newValue })
+            }
+            renderInput={(params) => (
+              <TextField {...params} label="Disciplines (Fields)" size="small" />
+            )}
+            renderTags={(value, getTagProps) =>
+              value.map((option, index) => {
+                const { key, ...tagProps } = getTagProps({ index });
+                const color = DEFAULT_DISCIPLINES[option] || "#6b7280";
+                return (
+                  <Chip
+                    key={key}
+                    label={option}
+                    size="small"
+                    sx={{
+                      backgroundColor: `${color}22`,
+                      borderColor: color,
+                      borderWidth: 1,
+                      color: "#fff",
+                    }}
+                    {...tagProps}
+                  />
+                );
+              })
+            }
+            size="small"
           />
 
           <Divider sx={{ my: 1 }} />
